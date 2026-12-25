@@ -146,10 +146,10 @@ function createWalletServer(options = {}) {
     const now = Date.now();
     const current = loginAttempts.get(ip);
     if (!current || current.resetAt <= now) {
-      loginAttempts.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+      loginAttempts.set(ip, { count: 1, resetAt: now + 15 * 60 * 1000 });
       return true;
     }
-    if (current.count >= 8) return false;
+    if (current.count >= 5) return false;
     current.count += 1;
     return true;
   }
@@ -237,7 +237,7 @@ function createWalletServer(options = {}) {
       sendJson(res, 200, {
         ok: true,
         service: "shamcash-wallet-dashboard",
-        adminConfigured: Boolean(env.ADMIN_USERNAME && env.ADMIN_PASSWORD_HASH),
+        adminConfigured: Boolean(env.ADMIN_PIN_HASH),
         tsaConfigured: Boolean(env.TSA_API_KEY && env.TSA_ACCOUNT_ADDRESS)
       });
       return;
@@ -248,23 +248,23 @@ function createWalletServer(options = {}) {
       sendJson(res, 200, {
         authenticated: Boolean(session),
         username: session ? session.username : null,
-        setupRequired: !(env.ADMIN_USERNAME && env.ADMIN_PASSWORD_HASH)
+        setupRequired: !env.ADMIN_PIN_HASH
       });
       return;
     }
 
-    if (req.method === "POST" && pathname === "/api/auth/login") {
+    if (req.method === "POST" && pathname === "/api/auth/pin") {
       if (!isSameOrigin(req)) {
         sendJson(res, 403, { ok: false, error: "تم رفض الطلب غير الصادر من نفس الموقع." });
         return;
       }
-      if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD_HASH) {
-        sendJson(res, 503, { ok: false, error: "لم تُضبط بيانات دخول المدير على الخادم بعد." });
+      if (!env.ADMIN_PIN_HASH) {
+        sendJson(res, 503, { ok: false, error: "لم يتم إعداد رمز دخول المحفظة على الخادم." });
         return;
       }
       const ip = req.socket.remoteAddress || "unknown";
       if (!allowLogin(ip)) {
-        sendJson(res, 429, { ok: false, error: "محاولات دخول كثيرة. أعد المحاولة بعد عشر دقائق." });
+        sendJson(res, 429, { ok: false, error: "تم إيقاف محاولات الدخول مؤقتاً. حاول بعد 15 دقيقة." });
         return;
       }
       let body;
@@ -274,20 +274,20 @@ function createWalletServer(options = {}) {
         sendJson(res, error.statusCode || 400, { ok: false, error: error.message });
         return;
       }
-      const usernameOk = safeEqualText(body.username, env.ADMIN_USERNAME);
-      const passwordOk = verifyPassword(body.password, env.ADMIN_PASSWORD_HASH);
-      if (!usernameOk || !passwordOk) {
-        sendJson(res, 401, { ok: false, error: "اسم المستخدم أو كلمة المرور غير صحيحة." });
+      const pin = String(body.pin || "");
+      const pinValid = /^\\d{4}$/.test(pin);
+      if (!pinValid || !verifyPassword(pin, env.ADMIN_PIN_HASH)) {
+        sendJson(res, 401, { ok: false, error: "رمز الدخول غير صحيح." });
         return;
       }
       loginAttempts.delete(ip);
       const token = crypto.randomBytes(32).toString("base64url");
       sessions.set(token, {
-        username: env.ADMIN_USERNAME,
+        username: "مالك المحفظة",
         expiresAt: Date.now() + SESSION_TTL_MS
       });
       createSessionCookie(res, token);
-      sendJson(res, 200, { ok: true, username: env.ADMIN_USERNAME });
+      sendJson(res, 200, { ok: true, username: "مالك المحفظة" });
       return;
     }
 
@@ -311,6 +311,16 @@ function createWalletServer(options = {}) {
       }
       if (req.method === "POST" && !isSameOrigin(req)) {
         sendJson(res, 403, { ok: false, error: "تم رفض الطلب غير الصادر من نفس الموقع." });
+        return;
+      }
+
+      if (req.method === "GET" && pathname === "/api/wallet/receive-details") {
+        const address = String(env.SHAM_CASH_RECEIVE_ADDRESS || "").trim();
+        sendJson(res, 200, {
+          ok: true,
+          configured: Boolean(address),
+          address: address || null
+        });
         return;
       }
 
