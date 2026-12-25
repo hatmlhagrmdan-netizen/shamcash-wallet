@@ -1,0 +1,27 @@
+name: TSA read-only integration tests
+
+on:
+  pull_request:
+    paths:
+      - "integrations/tsa-api-readonly/**"
+      - ".github/workflows/tsa-readonly-tests.yml"
+  push:
+    branches:
+      - "integration/tsa-api-readonly"
+    paths:
+      - "integrations/tsa-api-readonly/**"
+      - ".github/workflows/tsa-readonly-tests.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run read-only adapter tests
+        working-directory: integrations/tsa-api-readonly
+        run: npm test
