@@ -9,24 +9,39 @@ const {
   SESSION_COOKIE
 } = require("../server");
 
-function passwordHash(password) {
+function pinHash(pin) {
   const salt = crypto.randomBytes(16);
   return "scrypt$" + salt.toString("hex") + "$" +
-    crypto.scryptSync(password, salt, 64).toString("hex");
+    crypto.scryptSync(pin, salt, 64).toString("hex");
 }
 
-test("يتحقق من كلمة المرور المشفرة دون تخزينها كنص", () => {
-  const hash = passwordHash("correct horse battery");
-  assert.equal(verifyPassword("correct horse battery", hash), true);
-  assert.equal(verifyPassword("wrong password", hash), false);
-  assert.equal(verifyPassword("correct horse battery", "plain-text"), false);
+async function startServer(t, env, tsaClient) {
+  const server = createWalletServer({ env, tsaClient });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  return "http://127.0.0.1:" + server.address().port;
+}
+
+async function loginWithPin(base, pin) {
+  return fetch(base + "/api/auth/pin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: base },
+    body: JSON.stringify({ pin })
+  });
+}
+
+test("يتحقق من رمز الدخول المشتق دون تخزينه كنص", () => {
+  const hash = pinHash("4826");
+  assert.equal(verifyPassword("4826", hash), true);
+  assert.equal(verifyPassword("1111", hash), false);
+  assert.equal(verifyPassword("4826", "plain-text"), false);
 });
 
 test("يحلل ملفات تعريف الارتباط", () => {
-  const values = parseCookies("a=one; " + SESSION_COOKIE + "=secret-token; theme=light");
+  const values = parseCookies("a=one; " + SESSION_COOKIE + "=secret-token; theme=dark");
   assert.equal(values.a, "one");
   assert.equal(values[SESSION_COOKIE], "secret-token");
-  assert.equal(values.theme, "light");
+  assert.equal(values.theme, "dark");
 });
 
 test("يرفض طلبات التغيير من مصدر مختلف", () => {
@@ -35,16 +50,13 @@ test("يرفض طلبات التغيير من مصدر مختلف", () => {
   assert.equal(isSameOrigin({ headers: { host: "wallet.example" } }), false);
 });
 
-test("يعرض صفحة الواجهة وفحص الصحة دون كشف أسرار", async (t) => {
-  const server = createWalletServer({ env: { NODE_ENV: "test" } });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const base = "http://127.0.0.1:" + server.address().port;
-
+test("يعرض شاشة PIN وفحص الصحة دون كشف أسرار", async t => {
+  const base = await startServer(t, { NODE_ENV: "test" });
   const page = await fetch(base + "/");
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /محفظتي/);
-
+  const html = await page.text();
+  assert.match(html, /قم بإدخال رمز PIN/);
+  assert.match(html, /هذا الرمز ليس رمز شام كاش/);
   const health = await fetch(base + "/api/health");
   const body = await health.json();
   assert.equal(body.ok, true);
@@ -53,7 +65,23 @@ test("يعرض صفحة الواجهة وفحص الصحة دون كشف أسر�
   assert.equal(Object.prototype.hasOwnProperty.call(body, "apiKey"), false);
 });
 
-test("يمنع التحويل حتى بعد تسجيل الدخول ولا يستدعي المزوّد", async (t) => {
+test("يسمح بتسجيل الدخول برمز المحفظة الصحيح فقط", async t => {
+  const pin = "4826";
+  const env = {
+    NODE_ENV: "test",
+    ADMIN_PIN_HASH: pinHash(pin)
+  };
+  const base = await startServer(t, env);
+  const success = await loginWithPin(base, pin);
+  assert.equal(success.status, 200);
+  assert.match(success.headers.get("set-cookie"), /HttpOnly/);
+  const wrong = await loginWithPin(base, "1111");
+  assert.equal(wrong.status, 401);
+  const malformed = await loginWithPin(base, "123");
+  assert.equal(malformed.status, 401);
+});
+
+test("يمنع تحويل الرصيد التجريبي إلى أموال حقيقية حتى بعد تسجيل الدخول", async t => {
   let transferCalled = false;
   const fakeClient = {
     balance: async () => ({ success: true, data: { balances: [] } }),
@@ -61,28 +89,15 @@ test("يمنع التحويل حتى بعد تسجيل الدخول ولا يس�
     outgoingLogs: async () => ({ success: true, data: [] }),
     transfer: async () => { transferCalled = true; }
   };
-  const env = {
-    NODE_ENV: "test",
-    ADMIN_USERNAME: "admin",
-    ADMIN_PASSWORD_HASH: passwordHash("a very long test password")
-  };
-  const server = createWalletServer({ env, tsaClient: fakeClient });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const base = "http://127.0.0.1:" + server.address().port;
-
-  const login = await fetch(base + "/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Origin: base },
-    body: JSON.stringify({ username: "admin", password: "a very long test password" })
-  });
-  assert.equal(login.status, 200);
+  const env = { NODE_ENV: "test", ADMIN_PIN_HASH: pinHash("4826") };
+  const base = await startServer(t, env, fakeClient);
+  const login = await loginWithPin(base, "4826");
   const cookie = login.headers.get("set-cookie").split(";")[0];
 
   const transfer = await fetch(base + "/api/wallet/transfer", {
     method: "POST",
     headers: { Origin: base, Cookie: cookie, "Content-Type": "application/json" },
-    body: JSON.stringify({ toAddress: "destination", amount: 100000 })
+    body: JSON.stringify({ toAddress: "destination", amount: 1000000, currency: "SYP" })
   });
   const result = await transfer.json();
   assert.equal(transfer.status, 403);
@@ -90,35 +105,50 @@ test("يمنع التحويل حتى بعد تسجيل الدخول ولا يس�
   assert.equal(transferCalled, false);
 });
 
-test("يمرر رقم العملية المطلوب إلى مزوّد الخدمة", async (t) => {
+test("لا يعرض عنوان استقبال لم تتم إضافته إلى إعدادات الخادم", async t => {
+  const env = { NODE_ENV: "test", ADMIN_PIN_HASH: pinHash("4826") };
+  const base = await startServer(t, env);
+  const login = await loginWithPin(base, "4826");
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const response = await fetch(base + "/api/wallet/receive-details", { headers: { Cookie: cookie } });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.configured, false);
+  assert.equal(body.address, null);
+});
+
+test("يعرض عنوان الاستقبال العام الذي تم ضبطه فقط", async t => {
+  const env = {
+    NODE_ENV: "test",
+    ADMIN_PIN_HASH: pinHash("4826"),
+    SHAM_CASH_RECEIVE_ADDRESS: "TEST-PUBLIC-RECEIVE-ADDRESS"
+  };
+  const base = await startServer(t, env);
+  const login = await loginWithPin(base, "4826");
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const response = await fetch(base + "/api/wallet/receive-details", { headers: { Cookie: cookie } });
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.configured, true);
+  assert.equal(body.address, "TEST-PUBLIC-RECEIVE-ADDRESS");
+});
+
+test("يمرر رقم العملية المطلوب إلى مزوّد الخدمة", async t => {
   let queriedTransaction = null;
   const fakeClient = {
-    findTransaction: async (id) => {
+    findTransaction: async id => {
       queriedTransaction = id;
       return { success: true, data: { found: true, transaction: { tx: id } } };
     }
   };
-  const env = {
-    NODE_ENV: "test",
-    ADMIN_USERNAME: "admin",
-    ADMIN_PASSWORD_HASH: passwordHash("another long test password")
-  };
-  const server = createWalletServer({ env, tsaClient: fakeClient });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-  const base = "http://127.0.0.1:" + server.address().port;
-
-  const login = await fetch(base + "/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Origin: base },
-    body: JSON.stringify({ username: "admin", password: "another long test password" })
-  });
+  const env = { NODE_ENV: "test", ADMIN_PIN_HASH: pinHash("4826") };
+  const base = await startServer(t, env, fakeClient);
+  const login = await loginWithPin(base, "4826");
   const cookie = login.headers.get("set-cookie").split(";")[0];
   const response = await fetch(base + "/api/wallet/transaction?tx=TX-7788", {
     headers: { Cookie: cookie }
   });
   const data = await response.json();
-
   assert.equal(response.status, 200);
   assert.equal(queriedTransaction, "TX-7788");
   assert.equal(data.data.data.transaction.tx, "TX-7788");

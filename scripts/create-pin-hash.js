@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 
 if (!process.stdin.isTTY || !process.stdin.setRawMode) {
-  process.stderr.write("شغّل هذا الأمر من نافذة طرفية تفاعلية.\\n");
+  process.stderr.write("شغّل هذا الأمر من نافذة طرفية تفاعلية." + String.fromCharCode(10));
   process.exit(1);
 }
 
@@ -19,32 +19,33 @@ function finish() {
   finished = true;
   input.setRawMode(false);
   input.pause();
-  process.stdout.write("\\n");
-  if (!/^\\d{4}$/.test(pin)) {
-    process.stderr.write("يجب أن يتكون الرمز من أربعة أرقام بالضبط.\\n");
+  process.stdout.write(String.fromCharCode(10));
+  if (!/^[0-9]{4}$/.test(pin)) {
+    process.stderr.write("يجب أن يتكون الرمز من أربعة أرقام بالضبط." + String.fromCharCode(10));
     process.exitCode = 1;
     return;
   }
   const salt = crypto.randomBytes(16);
   const hash = crypto.scryptSync(pin, salt, 64);
-  process.stdout.write("ADMIN_PIN_HASH=scrypt$" + salt.toString("hex") + "$" + hash.toString("hex") + "\\n");
+  process.stdout.write("ADMIN_PIN_HASH=scrypt$" + salt.toString("hex") + "$" + hash.toString("hex") + String.fromCharCode(10));
   pin = "";
 }
 
 input.on("data", (chunk) => {
   for (const character of chunk) {
-    if (character === "\\u0003") {
-      process.stdout.write("\\nتم الإلغاء.\\n");
+    const code = character.charCodeAt(0);
+    if (code === 3) {
+      process.stdout.write(String.fromCharCode(10) + "تم الإلغاء." + String.fromCharCode(10));
       process.exit(1);
     }
-    if (character === "\\r" || character === "\\n") {
+    if (code === 13 || code === 10) {
       finish();
       return;
     }
-    if (character === "\\u007f" || character === "\\b") {
+    if (code === 8 || code === 127) {
       pin = pin.slice(0, -1);
       continue;
     }
-    if (/^\\d$/.test(character) && pin.length < 4) pin += character;
+    if (code >= 48 && code <= 57 && pin.length < 4) pin += character;
   }
 });

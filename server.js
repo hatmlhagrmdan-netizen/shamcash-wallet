@@ -275,7 +275,7 @@ function createWalletServer(options = {}) {
         return;
       }
       const pin = String(body.pin || "");
-      const pinValid = /^\\d{4}$/.test(pin);
+      const pinValid = /^[0-9]{4}$/.test(pin);
       if (!pinValid || !verifyPassword(pin, env.ADMIN_PIN_HASH)) {
         sendJson(res, 401, { ok: false, error: "رمز الدخول غير صحيح." });
         return;
