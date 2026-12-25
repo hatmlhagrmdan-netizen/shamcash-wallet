@@ -1,0 +1,15 @@
+{
+  "name": "shamcash-wallet-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Arabic read-only wallet dashboard backed by TSA API",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --env-file=.env server.js",
+    "test": "node --test",
+    "hash:password": "node scripts/create-password-hash.js"
+  }
+}

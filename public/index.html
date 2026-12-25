@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a24">
+  <meta name="description" content="لوحة محفظة عربية لعرض بيانات الحساب المرتبطة بمزوّد الخدمة.">
+  <title>محفظتي | لوحة إدارة الحساب</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="page-glow"></div>
+  <main class="auth-shell" id="login-view">
+    <section class="auth-card">
+      <div class="brand brand-center">
+        <div class="brand-mark" aria-hidden="true">م</div>
+        <div>
+          <div class="brand-name">محفظتي</div>
+          <div class="brand-subtitle">لوحة إدارة الحساب المالي</div>
+        </div>
+      </div>
+      <div class="auth-intro">
+        <span class="eyebrow">دخول آمن</span>
+        <h1>مرحباً بعودتك</h1>
+        <p>سجّل الدخول لعرض بيانات الحساب التي يرسلها مزوّد الخدمة.</p>
+      </div>
+      <form id="login-form" class="form-stack">
+        <label for="username">اسم المستخدم</label>
+        <input id="username" name="username" autocomplete="username" required maxlength="80" placeholder="اسم المستخدم">
+        <label for="password">كلمة المرور</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="200" placeholder="كلمة المرور">
+        <button class="button button-primary button-wide" type="submit" id="login-submit">تسجيل الدخول</button>
+        <p class="form-message" id="login-message" role="status"></p>
+      </form>
+      <div class="security-note">
+        <span class="note-icon" aria-hidden="true">⌑</span>
+        <span>بيانات الدخول ومفتاح الربط محفوظة على الخادم، ولا تُرسل إلى واجهة المتصفح.</span>
+      </div>
+      <div class="setup-note" id="setup-note" hidden>لم تُضبط بيانات المدير بعد. يجب إعداد اسم المستخدم وكلمة المرور المشفّرة في متغيرات بيئة الخادم.</div>
+    </section>
+    <footer class="page-footer">لوحة مستقلة لقراءة بيانات الحساب · لا تمثل التطبيق الرسمي لمزوّد الخدمة</footer>
+  </main>
+
+  <div class="app-shell" id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">م</div>
+        <div>
+          <div class="brand-name">محفظتي</div>
+          <div class="brand-subtitle">لوحة الحساب</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="connection-pill" id="connection-pill"><span class="status-dot"></span><span id="connection-label">غير متصل</span></span>
+        <button class="icon-button" id="logout-button" type="button" aria-label="تسجيل الخروج" title="تسجيل الخروج">↗</button>
+      </div>
+    </header>
+
+    <main class="dashboard">
+      <section class="welcome-row">
+        <div>
+          <span class="eyebrow">نظرة عامة</span>
+          <h1>ملخص حسابك</h1>
+          <p>بيانات مباشرة من المزوّد عند نجاح الاتصال، دون إنشاء رصيد محلي.</p>
+        </div>
+        <button class="button button-light" id="refresh-button" type="button"><span aria-hidden="true">↻</span> تحديث البيانات</button>
+      </section>
+
+      <section class="balance-card" aria-labelledby="balance-heading">
+        <div class="balance-card-top">
+          <div>
+            <span class="balance-label" id="balance-heading">الأرصدة لدى المزوّد</span>
+            <div class="balance-caption" id="balance-caption">لا توجد قراءة بعد</div>
+          </div>
+          <span class="source-tag">مصدر خارجي موثّق بالاستجابة</span>
+        </div>
+        <div class="balance-grid" id="balance-list">
+          <div class="balance-empty">يظهر الرصيد هنا بعد إعداد الربط ونجاح الاستعلام.</div>
+        </div>
+        <div class="balance-card-bottom">
+          <span id="last-updated">لم يتم التحديث بعد</span>
+          <span class="secure-mark">● اتصال للقراءة فقط</span>
+        </div>
+      </section>
+
+      <section class="quick-grid">
+        <article class="quick-card">
+          <div class="quick-icon incoming-icon" aria-hidden="true">↓</div>
+          <div class="quick-title">الوارد</div>
+          <p>سجل الحركات الواردة من حسابك لدى المزوّد.</p>
+          <button class="text-button" type="button" data-scroll="incoming-section">عرض السجل <span aria-hidden="true">←</span></button>
+        </article>
+        <article class="quick-card">
+          <div class="quick-icon outgoing-icon" aria-hidden="true">↑</div>
+          <div class="quick-title">الصادر</div>
+          <p>سجل الحركات الصادرة التي يعيدها المزوّد.</p>
+          <button class="text-button" type="button" data-scroll="outgoing-section">عرض السجل <span aria-hidden="true">←</span></button>
+        </article>
+        <article class="quick-card disabled-card">
+          <div class="quick-icon transfer-icon" aria-hidden="true">⇄</div>
+          <div class="quick-title">إرسال الأموال</div>
+          <p>غير متاح في هذه النسخة؛ لا توجد عملية تحويل قابلة للتنفيذ.</p>
+          <button class="button button-disabled" type="button" disabled>التحويل متوقف</button>
+        </article>
+      </section>
+
+      <section class="two-column">
+        <article class="panel" id="incoming-section">
+          <div class="panel-heading">
+            <div><span class="eyebrow">الحركات</span><h2>الوارد</h2></div>
+            <span class="count-label" id="incoming-count">—</span>
+          </div>
+          <div class="records-list" id="incoming-list"><div class="empty-state">سيظهر سجل الوارد بعد الاتصال بالمزوّد.</div></div>
+        </article>
+        <article class="panel" id="outgoing-section">
+          <div class="panel-heading">
+            <div><span class="eyebrow">الحركات</span><h2>الصادر</h2></div>
+            <span class="count-label" id="outgoing-count">—</span>
+          </div>
+          <div class="records-list" id="outgoing-list"><div class="empty-state">سيظهر سجل الصادر بعد الاتصال بالمزوّد.</div></div>
+        </article>
+      </section>
+
+      <section class="two-column tools-grid">
+        <article class="panel">
+          <div class="panel-heading"><div><span class="eyebrow">استعلام</span><h2>التحقق من عملية</h2></div></div>
+          <form id="transaction-form" class="inline-form">
+            <label class="sr-only" for="transaction-id">رقم العملية</label>
+            <input id="transaction-id" name="transactionId" required maxlength="120" placeholder="أدخل رقم العملية">
+            <button class="button button-primary" type="submit">بحث</button>
+          </form>
+          <div id="transaction-result" class="result-box" aria-live="polite">أدخل رقم العملية لطلب نتيجة من المزوّد.</div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><span class="eyebrow">استعلام</span><h2>التحقق من المستفيد</h2></div></div>
+          <form id="recipient-form" class="inline-form">
+            <label class="sr-only" for="recipient-address">عنوان المستفيد</label>
+            <input id="recipient-address" name="recipientAddress" required maxlength="180" placeholder="عنوان حساب المستفيد">
+            <button class="button button-primary" type="submit">تحقق</button>
+          </form>
+          <div id="recipient-result" class="result-box" aria-live="polite">هذا التحقق لا يرسل أموالاً ولا ينشئ عملية تحويل.</div>
+        </article>
+      </section>
+
+      <section class="notice-panel">
+        <span class="notice-symbol" aria-hidden="true">!</span>
+        <div>
+          <strong>تنبيه بشأن الرصيد والتحويلات</strong>
+          <p>لا يعرض هذا النظام أرقاماً تقديرية أو أرصدة تجريبية على أنها أموال حقيقية. جميع الأرقام لا تظهر إلا عند ورودها من استجابة المزوّد. هذه النسخة للقراءة والتحقق فقط، ولا تنفذ التحويل.</p>
+        </div>
+      </section>
+      <div class="global-message" id="global-message" role="status"></div>
+      <footer class="dashboard-footer">
+        <span>محفظتي · لوحة مستقلة</span>
+        <span>آخر تحديث: <time id="footer-time">—</time></span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
