@@ -101,7 +101,7 @@ test("يمنع تحويل الرصيد التجريبي إلى أموال حقي
   });
   const result = await transfer.json();
   assert.equal(transfer.status, 403);
-  assert.equal(result.code, "TRANSFER_DISABLED");
+  assert.equal(result.code, "DEMO_BALANCE_NOT_TRANSFERABLE");
   assert.equal(transferCalled, false);
 });
 
@@ -152,4 +152,32 @@ test("يمرر رقم العملية المطلوب إلى مزوّد الخدم
   assert.equal(response.status, 200);
   assert.equal(queriedTransaction, "TX-7788");
   assert.equal(data.data.data.transaction.tx, "TX-7788");
+});
+
+
+test("يرفض تحويل رصيد العرض بالليرة والدولار دون استدعاء المزوّد", async t => {
+  let transferCalls = 0;
+  const fakeClient = {
+    transfer: async () => { transferCalls += 1; }
+  };
+  const env = { NODE_ENV: "test", ADMIN_PIN_HASH: pinHash("4826") };
+  const base = await startServer(t, env, fakeClient);
+  const login = await loginWithPin(base, "4826");
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+
+  for (const payment of [
+    { amount: 1000000, currency: "SYP" },
+    { amount: 20000, currency: "USD" }
+  ]) {
+    const response = await fetch(base + "/api/wallet/transfer", {
+      method: "POST",
+      headers: { Origin: base, Cookie: cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ toAddress: "real-wallet-address", ...payment })
+    });
+    const data = await response.json();
+    assert.equal(response.status, 403);
+    assert.equal(data.code, "DEMO_BALANCE_NOT_TRANSFERABLE");
+    assert.match(data.error, /رصيد العرض التجريبي/);
+  }
+  assert.equal(transferCalls, 0);
 });

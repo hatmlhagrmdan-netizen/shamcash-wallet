@@ -327,8 +327,8 @@ function createWalletServer(options = {}) {
       if (req.method === "POST" && pathname === "/api/wallet/transfer") {
         sendJson(res, 403, {
           ok: false,
-          code: "TRANSFER_DISABLED",
-          error: "التحويل المالي غير متاح في هذه النسخة. لم يتم إرسال أي طلب مالي."
+          code: "DEMO_BALANCE_NOT_TRANSFERABLE",
+          error: "لا يمكن تحويل رصيد العرض التجريبي. يجب أن يكون المبلغ ممولاً ومثبتاً في الحساب الحقيقي لدى المزوّد. لم يتم إرسال أي طلب مالي."
         });
         return;
       }

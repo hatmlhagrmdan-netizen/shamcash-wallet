@@ -417,7 +417,7 @@ document.getElementById("preview-transfer").addEventListener("click", () => {
     return;
   }
   const remaining = available - amount;
-  box.textContent = "معاينة فقط: " + formatAmount(amount,amountCurrency) + " " + amountCurrency +
+  box.textContent = "معاينة محلية فقط، لا تمثل رصيداً قابلاً للتحويل: " + formatAmount(amount,amountCurrency) + " " + amountCurrency +
     " إلى العنوان " + recipient + ". الرصيد التجريبي المتبقي في المعاينة: " +
     formatAmount(remaining,amountCurrency) + " " + amountCurrency +
     ". لم يُخصم أي مبلغ ولم يُرسل أي طلب إلى شام كاش.";
