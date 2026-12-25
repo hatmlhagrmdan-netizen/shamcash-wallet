@@ -1,0 +1,13 @@
+{
+  "name": "shamcash-tsa-readonly-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Server-side read-only TSA connector for Sham Cash integration",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
