@@ -34,5 +34,10 @@ jobs:
           node-version: "22"
       - name: Run test suite
         run: npm test
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check public/app.js
+          node --check scripts/create-pin-hash.js
       - name: Build container image
         run: docker build -t shamcash-wallet-dashboard:test .
