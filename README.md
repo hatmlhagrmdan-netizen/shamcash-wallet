@@ -1,0 +1,2 @@
+# shamcash-wallet
+محفظة إلكترونية 
