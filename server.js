@@ -376,13 +376,15 @@ function createWalletServer(options = {}) {
           return;
         }
         const key = "transaction-" + transactionId;
-        const result = await readOnlyResult(client, key, "findTransaction");
-        if (result.ok) {
-          // إعادة الاستعلام تستخدم الدالة ذات المعامل؛ لا تُخزَّن بيانات العملية في المتصفح تلقائياً.
+        try {
           const data = await cachedRead(key, () => client.findTransaction(transactionId));
           sendJson(res, 200, { ok: true, data });
-        } else {
-          sendJson(res, 502, result);
+        } catch (error) {
+          sendJson(res, 502, {
+            ok: false,
+            error: error && error.message ? error.message : "تعذر البحث عن العملية.",
+            retryAfter: error && error.retryAfter ? error.retryAfter : null
+          });
         }
         return;
       }

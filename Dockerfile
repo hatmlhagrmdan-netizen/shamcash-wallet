@@ -3,7 +3,6 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json ./package.json
 COPY server.js ./server.js
-COPY src ./src
 COPY integrations ./integrations
 COPY public ./public
 COPY scripts ./scripts

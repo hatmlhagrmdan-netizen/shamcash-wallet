@@ -89,3 +89,37 @@ test("يمنع التحويل حتى بعد تسجيل الدخول ولا يس�
   assert.equal(result.code, "TRANSFER_DISABLED");
   assert.equal(transferCalled, false);
 });
+
+test("يمرر رقم العملية المطلوب إلى مزوّد الخدمة", async (t) => {
+  let queriedTransaction = null;
+  const fakeClient = {
+    findTransaction: async (id) => {
+      queriedTransaction = id;
+      return { success: true, data: { found: true, transaction: { tx: id } } };
+    }
+  };
+  const env = {
+    NODE_ENV: "test",
+    ADMIN_USERNAME: "admin",
+    ADMIN_PASSWORD_HASH: passwordHash("another long test password")
+  };
+  const server = createWalletServer({ env, tsaClient: fakeClient });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = "http://127.0.0.1:" + server.address().port;
+
+  const login = await fetch(base + "/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: base },
+    body: JSON.stringify({ username: "admin", password: "another long test password" })
+  });
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const response = await fetch(base + "/api/wallet/transaction?tx=TX-7788", {
+    headers: { Cookie: cookie }
+  });
+  const data = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(queriedTransaction, "TX-7788");
+  assert.equal(data.data.data.transaction.tx, "TX-7788");
+});
